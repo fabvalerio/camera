@@ -63,3 +63,28 @@ def ptz():
         return jsonify(ok=True)
     except Exception:
         return jsonify(error='PTZ indisponível. Verifique ONVIF, porta e suporte da câmera.'),502
+
+import recorder
+from flask import redirect
+@app.get('/api/recordings')
+def recordings():
+    try:
+        items=sorted(recorder.entries(),key=lambda x:x[2],reverse=True)
+        return jsonify(storage=recorder.storage,mode=recorder.mode,enabled=recorder.enabled,used=sum(x[1] for x in items),limit=recorder.limit,days=recorder.days,files=[dict(key=k,size=s,time=t) for k,s,t in items])
+    except Exception:
+        return jsonify(error='Armazenamento indisponível'),502
+@app.get('/api/video/<path:key>')
+def video(key):
+    if recorder.storage=='r2':
+        if not key.startswith('camera/') or '/' in key[7:] or not key.endswith('.mp4'):
+            return '',404
+        try:
+            params={'Bucket':recorder.bucket,'Key':key}
+            if request.args.get('download')=='1': params['ResponseContentDisposition']='attachment'
+            return redirect(recorder.client().generate_presigned_url('get_object',Params=params,ExpiresIn=300))
+        except Exception:
+            return '',502
+    if '/' in key or not key.endswith('.mp4'): return '',404
+    p=recorder.root/key
+    if not p.is_file(): return '',404
+    return send_file(p,conditional=True,as_attachment=request.args.get('download')=='1')
