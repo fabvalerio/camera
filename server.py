@@ -2,6 +2,7 @@ import os, secrets, time
 from flask import Flask, request, Response, send_file, jsonify
 import requests
 from onvif import ONVIFCamera
+import tracking
 app = Flask(__name__)
 user = os.environ['PANEL_USER']
 password = os.environ['PANEL_PASSWORD']
@@ -47,19 +48,10 @@ def ptz():
     if direction not in moves:
         return jsonify(error='Comando inválido'),400
     try:
-        camera = ONVIFCamera(os.environ['ONVIF_HOST'],int(os.getenv('ONVIF_PORT','80')),os.environ['ONVIF_USER'],os.environ['ONVIF_PASSWORD'])
-        media = camera.create_media_service()
-        service = camera.create_ptz_service()
-        token = media.GetProfiles()[0].token
-        if direction == 'stop':
-            service.Stop({'ProfileToken':token,'PanTilt':True})
-        else:
-            x,y=moves[direction]
-            try:
-                service.ContinuousMove({'ProfileToken':token,'Velocity':{'PanTilt':{'x':x,'y':y}},'Timeout':'PT1S'})
-                time.sleep(.5)
-            finally:
-                service.Stop({'ProfileToken':token,'PanTilt':True})
+        with tracking.lock():
+            tracking.pause()
+            if direction=='stop':tracking.enable(False)
+            tracking.move(*moves[direction],duration=.5)
         return jsonify(ok=True)
     except Exception:
         return jsonify(error='PTZ indisponível. Verifique ONVIF, porta e suporte da câmera.'),502
@@ -107,3 +99,14 @@ def snapshot(event_id):
         if r.status_code!=200:return '',404
         return Response(r.content,content_type='image/jpeg')
     except requests.RequestException:return '',502
+
+@app.route('/api/tracking',methods=['GET','POST'])
+def tracking_control():
+    if request.method=='POST':
+        if request.headers.get('X-Camera-Control')!='1' or not request.is_json:return '',403
+        value=(request.get_json(silent=True) or {}).get('enabled')
+        if not isinstance(value,bool):return '',400
+        try:
+            with tracking.lock():tracking.enable(value)
+        except ValueError:return jsonify(error='Habilite AI_AUTO_TRACKING no .env'),409
+    return jsonify(available=tracking.allowed,enabled=tracking.active(),paused=tracking.paused())
