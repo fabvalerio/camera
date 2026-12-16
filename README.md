@@ -1,4 +1,4 @@
-# Camera Monitor 2.0
+# Camera Monitor 3.0
 
 Painel HLS autenticado, gravação opcional e PTZ ONVIF. Docker Compose.
 
@@ -15,7 +15,10 @@ docker compose logs -f mediamtx
 Abra http://IP_DO_SERVIDOR:8080. O navegador solicita usuário e senha. O MediaMTX não publica portas diretamente; o backend autentica também os pedidos HLS e PTZ. A versão usa HLS em vez de WebRTC para manter toda a transmissão atrás da autenticação. HLS pode ter atraso.
 
 ## Gravação
-RECORD_ENABLED=true ativa gravação contínua; false desativa. RECORD_RETENTION=168h mantém sete dias por padrão. Arquivos fMP4 em ./recordings. Após editar .env execute docker compose up -d. O indicador mostra configuração, não confirma escrita em disco. Verifique logs e arquivos. Monitore espaço em disco; gravações anteriores podem permanecer quando a gravação estiver desabilitada.
+RECORD_ENABLED=true ativa o gravador. RECORD_MODE=continuous grava continuamente; motion guarda segmentos com mudanças de cena detectadas por FFmpeg (heurística, pode falhar com movimento pequeno ou luz variável); disabled desativa. RECORD_STORAGE=local ou r2. Segmentos MP4 de cinco minutos por padrão. Limite de 10 GB decimais e 10 dias, configuráveis para valores menores. O worker remove os mais antigos antes de salvar cada segmento. Use uma única instância do gravador e bucket exclusivo; não grave por outros aplicativos. Arquivos temporários ficam em ./recordings; falhas de upload bloqueiam novas capturas até recuperação, evitando fila crescente. A limpeza ocorre enquanto o worker está ativo, inclusive quando gravação desativada. Configure também lifecycle R2 de 10 dias como proteção adicional. O limite é dos vídeos gerenciados, não da conta inteira nem dos temporários. Gravações podem durar menos de 10 dias por causa do limite de espaço.
+
+## Cloudflare R2
+Crie bucket privado camera-monitor, gere credenciais S3 com leitura e escrita restritas ao bucket, configure R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY e R2_BUCKET no .env e RECORD_STORAGE=r2. Não habilite acesso público. O histórico usa links assinados de cinco minutos, que podem ser usados por quem os possuir até expirar. Não compartilhe links. Não há migração automática de gravações antigas. Configure HTTPS para acesso externo. Confira custos e franquia da conta Cloudflare.
 
 ## PTZ
 Setas enviam movimentos curtos ONVIF e parada. Requer suporte a ContinuousMove e Stop. Confirme porta ONVIF (pode ser diferente da RTSP). Não há zoom nesta versão. A câmera deve estar na mesma rede alcançável pelo host Docker.
