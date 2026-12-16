@@ -88,3 +88,22 @@ def video(key):
     p=recorder.root/key
     if not p.is_file(): return '',404
     return send_file(p,conditional=True,as_attachment=request.args.get('download')=='1')
+
+import detector
+@app.get('/api/events')
+def ai_events():
+    if os.getenv('AI_ENABLED','false').lower()!='true':
+        return jsonify(enabled=False,events=[])
+    try:
+        return jsonify(enabled=True,events=detector.events(time.time()-86400,time.time()))
+    except Exception:
+        return jsonify(error='IA indisponível'),502
+@app.get('/api/events/<event_id>/snapshot')
+def snapshot(event_id):
+    import re
+    if os.getenv('AI_ENABLED','false').lower()!='true' or not re.fullmatch(r'[0-9.]+-[a-zA-Z0-9]+',event_id): return '',404
+    try:
+        r=requests.get('http://frigate:5000/api/events/'+event_id+'/snapshot.jpg',timeout=10)
+        if r.status_code!=200:return '',404
+        return Response(r.content,content_type='image/jpeg')
+    except requests.RequestException:return '',502
