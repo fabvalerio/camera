@@ -9,7 +9,7 @@ storage=os.getenv('RECORD_STORAGE','local')
 limit=int(float(os.getenv('RECORD_MAX_STORAGE_GB','10'))*10**9)
 days=int(os.getenv('RECORD_RETENTION_DAYS','10'))
 segment=int(os.getenv('RECORD_SEGMENT_MINUTES','5'))*60
-if not 0<limit<=10**10 or not 0<days<=10 or not 0<segment<=3600 or mode not in ('continuous','motion','disabled') or storage not in ('local','r2'):
+if not 0<limit<=10**10 or not 0<days<=10 or not 0<segment<=3600 or mode not in ('continuous','motion','ai','disabled') or storage not in ('local','r2'):
     raise ValueError('Invalid recording configuration')
 bucket=os.getenv('R2_BUCKET','')
 def client():
@@ -42,6 +42,7 @@ def save(p):
         p.unlink()
     else: p.rename(root/name)
 def capture():
+    started=time.time()
     name=datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
     p=root/(name+'.part')
     cmd=['ffmpeg','-nostdin','-loglevel','error','-rtsp_transport','tcp','-i','rtsp://mediamtx:8554/camera','-t',str(segment),'-map','0:v:0','-map','0:a:0?','-c:v','copy','-c:a','aac','-movflags','+faststart','-f','mp4',str(p)]
@@ -52,6 +53,14 @@ def capture():
             result=subprocess.run(['ffmpeg','-nostdin','-hide_banner','-i',str(p),'-an','-vf',"fps=2,select='gt(scene,0.015)',showinfo",'-f','null','-'],capture_output=True,text=True,timeout=segment+60)
             if result.returncode: raise RuntimeError('Motion analysis failed')
             if 'pts_time:' not in result.stderr: p.unlink();return
+        if mode=='ai':
+            import detector
+            if os.getenv('AI_ENABLED','false').lower()!='true':
+                raise RuntimeError('Enable AI_ENABLED for AI recording')
+            ended=time.time()
+            time.sleep(3)
+            if not detector.events(started,ended):
+                p.unlink();return
         p.rename(root/(name+'.ready'))
     except Exception:
         p.unlink(missing_ok=True);raise
