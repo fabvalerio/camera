@@ -1,0 +1,20 @@
+services:
+  mediamtx:
+    image: bluenviron/mediamtx:1
+    restart: unless-stopped
+    environment:
+      MTX_PATHS_CAMERA_SOURCE: ${CAMERA_RTSP_URL:?Configure o arquivo .env}
+      MTX_PATHS_CAMERA_SOURCEONDEMAND: "yes"
+      MTX_PATHS_CAMERA_RTSPTRANSPORT: tcp
+      MTX_WEBRTCADDITIONALHOSTS: ${LAN_HOST:?Informe o IP do servidor}
+    ports:
+      - "8889:8889"
+      - "8189:8189/udp"
+      - "8888:8888"
+  web:
+    image: nginx:alpine
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    volumes:
+      - ./index.html:/usr/share/nginx/html/index.html:ro
