@@ -1,4 +1,4 @@
-# Camera Monitor 4.0
+# Camera Monitor 4.1
 
 Painel HLS autenticado, gravação opcional e PTZ ONVIF. Docker Compose.
 
@@ -37,4 +37,9 @@ Use VPS x86-64 com ponto de partida de 4 vCPU e 8 GB RAM; meça desempenho. Frig
 docker compose -f compose.yaml -f compose.ai.yaml up -d --build --remove-orphans
 docker compose -f compose.yaml -f compose.ai.yaml logs -f frigate recorder
 ```
-Frigate não publica portas; painel usa API interna. O modo ai seleciona segmentos com eventos de objetos que coincidam com o intervalo gravado. Não é gravação sem lacunas: análise, upload, atraso dos eventos e reconexão podem perder trechos. Se API falhar o segmento é descartado e o worker registra erro. Use modo continuous se não puder perder eventos. Fotos e banco de eventos ficam em volumes locais do Frigate; não entram no limite de vídeos R2. Histórico no painel cobre 24h, até 1000 eventos consultados. Não inclui reconhecimento facial, placas, zonas personalizadas, rastreamento PTZ ou notificações nesta versão. OpenVINO é uma otimização futura, não habilitada. Não validado em VPS real nem com câmera física.
+Frigate não publica portas; painel usa API interna. O modo ai seleciona segmentos com eventos de objetos que coincidam com o intervalo gravado. Não é gravação sem lacunas: análise, upload, atraso dos eventos e reconexão podem perder trechos. Se API falhar o segmento é descartado e o worker registra erro. Use modo continuous se não puder perder eventos. Fotos e banco de eventos ficam em volumes locais do Frigate; não entram no limite de vídeos R2. Histórico no painel cobre 24h, até 1000 eventos consultados. Não inclui reconhecimento facial, placas, rastreamento PTZ nesta versão. OpenVINO é uma otimização futura, não habilitada. Não validado em VPS real nem com câmera física.
+
+## 4.1 — Telegram e zonas
+Crie um bot com @BotFather no Telegram, envie /start ao bot e obtenha seu chat ID pela API getUpdates em ambiente privado. Configure TELEGRAM_ENABLED=true, TELEGRAM_BOT_TOKEN e TELEGRAM_CHAT_ID. Nunca publique o token. O serviço notifier consulta eventos a cada 15 segundos, deduplica IDs em SQLite persistente e aplica intervalo mínimo por tipo de objeto (60 segundos padrão). Pode atrasar ou perder eventos em indisponibilidade prolongada; não é sistema de alarme certificado. TELEGRAM_SEND_PHOTO=true envia fotografia ao Telegram (terceiro externo), desativado por padrão. Use chat privado. TELEGRAM_LABELS filtra tipos e TELEGRAM_ZONES filtra zonas somente dos alertas.
+
+Para zonas, edite frigate/config.yml e descomente o exemplo entrada, ajustando coordenadas normalizadas à imagem real. Não há editor gráfico nesta versão. AI_REQUIRED_ZONES=entrada restringe eventos do painel e gravação AI; vazio aceita todas. TELEGRAM_ZONES=entrada restringe alertas adicionalmente. PTZ altera o enquadramento e invalida zonas fixas: use posição fixa ou recalibre. Reinicie com docker compose -f compose.yaml -f compose.ai.yaml up -d --build e docker compose -f compose.yaml -f compose.ai.yaml restart frigate. Consulte logs notifier e teste passando pela zona. Não validado com câmera, VPS ou bot reais.
