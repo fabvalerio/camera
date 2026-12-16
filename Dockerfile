@@ -1,5 +1,6 @@
 FROM python:3.12-slim
 WORKDIR /app
-RUN pip install --no-cache-dir flask gunicorn requests onvif-zeep
-COPY server.py index.html /app/
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
+RUN pip install --no-cache-dir flask gunicorn requests onvif-zeep boto3
+COPY server.py recorder.py index.html /app/
 CMD ["gunicorn","--bind","0.0.0.0:8080","--workers","2","--threads","4","server:app"]
