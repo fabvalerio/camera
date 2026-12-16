@@ -14,6 +14,7 @@ services:
     ports:
       - "${PANEL_BIND:-127.0.0.1}:8080:8080"
     environment:
+      AI_AUTO_TRACKING: ${AI_AUTO_TRACKING:-false}
       PANEL_USER: ${PANEL_USER:?Configure usuario}
       PANEL_PASSWORD: ${PANEL_PASSWORD:?Configure senha}
       AI_ENABLED: ${AI_ENABLED:-false}
@@ -36,6 +37,7 @@ services:
       ONVIF_PASSWORD: ${ONVIF_PASSWORD:?Configure senha ONVIF}
     volumes:
       - ./recordings:/recordings:ro
+      - tracking-state:/tracking
   recorder:
     build: .
     restart: unless-stopped
@@ -59,3 +61,6 @@ services:
       R2_BUCKET: ${R2_BUCKET:-camera-monitor}
     volumes:
       - ./recordings:/recordings
+
+volumes:
+  tracking-state:
