@@ -18,6 +18,7 @@ services:
       PANEL_PASSWORD: ${PANEL_PASSWORD:?Configure senha}
       AI_ENABLED: ${AI_ENABLED:-false}
       AI_LABELS: ${AI_LABELS:-person,car,motorcycle,dog,cat}
+      AI_REQUIRED_ZONES: ${AI_REQUIRED_ZONES:-}
       AI_CONFIDENCE: ${AI_CONFIDENCE:-0.75}
       RECORD_ENABLED: ${RECORD_ENABLED:-false}
       RECORD_MODE: ${RECORD_MODE:-continuous}
@@ -44,6 +45,7 @@ services:
     environment:
       AI_ENABLED: ${AI_ENABLED:-false}
       AI_LABELS: ${AI_LABELS:-person,car,motorcycle,dog,cat}
+      AI_REQUIRED_ZONES: ${AI_REQUIRED_ZONES:-}
       AI_CONFIDENCE: ${AI_CONFIDENCE:-0.75}
       RECORD_ENABLED: ${RECORD_ENABLED:-false}
       RECORD_MODE: ${RECORD_MODE:-continuous}
