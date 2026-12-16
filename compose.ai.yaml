@@ -1,9 +1,32 @@
 services:
+  mqtt:
+    image: eclipse-mosquitto:2
+    restart: unless-stopped
+    volumes:
+      - ./mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+  tracker:
+    build: .
+    restart: "on-failure"
+    command: ["python","tracking.py"]
+    depends_on:
+      - mqtt
+      - frigate
+    environment:
+      AI_AUTO_TRACKING: ${AI_AUTO_TRACKING:-false}
+      TRACK_WIDTH: ${TRACK_WIDTH:-640}
+      TRACK_HEIGHT: ${TRACK_HEIGHT:-360}
+      ONVIF_HOST: ${ONVIF_HOST:-192.168.1.28}
+      ONVIF_PORT: ${ONVIF_PORT:-80}
+      ONVIF_USER: ${ONVIF_USER:-admin}
+      ONVIF_PASSWORD: ${ONVIF_PASSWORD:?Configure senha ONVIF}
+    volumes:
+      - tracking-state:/tracking
   frigate:
     image: ghcr.io/blakeblackshear/frigate:0.15.2
     restart: unless-stopped
     depends_on:
       - mediamtx
+      - mqtt
     shm_size: "256mb"
     volumes:
       - ./frigate/config.yml:/config/config.yml:ro
