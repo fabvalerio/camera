@@ -1,4 +1,4 @@
-# Camera Monitor 3.0
+# Camera Monitor 4.0
 
 Painel HLS autenticado, gravação opcional e PTZ ONVIF. Docker Compose.
 
@@ -12,7 +12,7 @@ docker compose ps
 docker compose logs -f mediamtx
 ```
 
-Abra http://IP_DO_SERVIDOR:8080. O navegador solicita usuário e senha. O MediaMTX não publica portas diretamente; o backend autentica também os pedidos HLS e PTZ. A versão usa HLS em vez de WebRTC para manter toda a transmissão atrás da autenticação. HLS pode ter atraso.
+Por padrão o painel escuta apenas 127.0.0.1:8080. Use proxy HTTPS autenticado ou túnel SSH; para acesso por Tailscale configure PANEL_BIND com o IP Tailscale da VPS. O navegador solicita usuário e senha. O MediaMTX não publica portas diretamente; o backend autentica também os pedidos HLS e PTZ. A versão usa HLS em vez de WebRTC para manter toda a transmissão atrás da autenticação. HLS pode ter atraso.
 
 ## Gravação
 RECORD_ENABLED=true ativa o gravador. RECORD_MODE=continuous grava continuamente; motion guarda segmentos com mudanças de cena detectadas por FFmpeg (heurística, pode falhar com movimento pequeno ou luz variável); disabled desativa. RECORD_STORAGE=local ou r2. Segmentos MP4 de cinco minutos por padrão. Limite de 10 GB decimais e 10 dias, configuráveis para valores menores. O worker remove os mais antigos antes de salvar cada segmento. Use uma única instância do gravador e bucket exclusivo; não grave por outros aplicativos. Arquivos temporários ficam em ./recordings; falhas de upload bloqueiam novas capturas até recuperação, evitando fila crescente. A limpeza ocorre enquanto o worker está ativo, inclusive quando gravação desativada. Configure também lifecycle R2 de 10 dias como proteção adicional. O limite é dos vídeos gerenciados, não da conta inteira nem dos temporários. Gravações podem durar menos de 10 dias por causa do limite de espaço.
@@ -28,3 +28,13 @@ HTTP Basic autentica todas as rotas, mas HTTP não cifra credenciais nem vídeo.
 
 ## Validação
 Teste senha incorreta (401), reprodução autenticada, setas PTZ e geração de arquivos com gravação habilitada. Não testado com câmera física. H.264 recomendado para HLS.
+
+## IA na VPS (experimental)
+Instale Tailscale na VPS e em um dispositivo Linux sempre ligado na rede da câmera. No dispositivo residencial habilite encaminhamento IP e anuncie a sub-rede real (exemplo: sudo tailscale up --advertise-routes=192.168.1.0/24). Aprove a rota no painel Tailscale; na VPS execute sudo tailscale set --accept-routes=true. Restrinja ACLs à VPS e câmera. Verifique RTSP/ONVIF a partir da VPS e do Docker. Não abra portas da câmera na internet.
+
+Use VPS x86-64 com ponto de partida de 4 vCPU e 8 GB RAM; meça desempenho. Frigate CPU a 3 FPS, sem GPU. Ajuste resolução de detecção e FPS em frigate/config.yml conforme desempenho. Configure AI_ENABLED=true, RECORD_ENABLED=true, RECORD_MODE=ai, RECORD_STORAGE=r2 e credenciais. Execute:
+```sh
+docker compose -f compose.yaml -f compose.ai.yaml up -d --build --remove-orphans
+docker compose -f compose.yaml -f compose.ai.yaml logs -f frigate recorder
+```
+Frigate não publica portas; painel usa API interna. O modo ai seleciona segmentos com eventos de objetos que coincidam com o intervalo gravado. Não é gravação sem lacunas: análise, upload, atraso dos eventos e reconexão podem perder trechos. Se API falhar o segmento é descartado e o worker registra erro. Use modo continuous se não puder perder eventos. Fotos e banco de eventos ficam em volumes locais do Frigate; não entram no limite de vídeos R2. Histórico no painel cobre 24h, até 1000 eventos consultados. Não inclui reconhecimento facial, placas, zonas personalizadas, rastreamento PTZ ou notificações nesta versão. OpenVINO é uma otimização futura, não habilitada. Não validado em VPS real nem com câmera física.
