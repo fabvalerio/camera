@@ -1,0 +1,65 @@
+import os, secrets, time
+from flask import Flask, request, Response, send_file, jsonify
+import requests
+from onvif import ONVIFCamera
+app = Flask(__name__)
+user = os.environ['PANEL_USER']
+password = os.environ['PANEL_PASSWORD']
+if len(password) < 12:
+    raise RuntimeError('PANEL_PASSWORD must have at least 12 characters')
+@app.before_request
+def auth():
+    a = request.authorization
+    if not a or not secrets.compare_digest(a.username or '', user) or not secrets.compare_digest(a.password or '', password):
+        return Response('Autenticação necessária', 401, {'WWW-Authenticate':'Basic realm="Camera Monitor"'})
+@app.after_request
+def headers(r):
+    r.headers['Cache-Control'] = 'no-store'
+    r.headers['X-Content-Type-Options'] = 'nosniff'
+    r.headers['X-Frame-Options'] = 'SAMEORIGIN'
+    return r
+@app.get('/')
+def home():
+    return send_file('/app/index.html')
+@app.get('/api/status')
+def status():
+    return jsonify(recording_enabled=os.getenv('RECORD_ENABLED','false').lower()=='true')
+@app.get('/stream/<path:path>')
+def stream(path):
+    if not path.startswith('camera/') or '..' in path.split('/'):
+        return '',404
+    try:
+        upstream = requests.get('http://mediamtx:8888/'+path, params=request.args, stream=True, timeout=(5,30))
+        def chunks():
+            try:
+                yield from upstream.iter_content(65536)
+            finally:
+                upstream.close()
+        return Response(chunks(), status=upstream.status_code, content_type=upstream.headers.get('Content-Type','application/octet-stream'))
+    except requests.RequestException:
+        return 'Stream indisponível',502
+@app.post('/api/ptz')
+def ptz():
+    if request.headers.get('X-Camera-Control') != '1' or not request.is_json:
+        return '',403
+    direction = (request.get_json(silent=True) or {}).get('direction')
+    moves = {'left':(-.4,0),'right':(.4,0),'up':(0,.4),'down':(0,-.4),'stop':(0,0)}
+    if direction not in moves:
+        return jsonify(error='Comando inválido'),400
+    try:
+        camera = ONVIFCamera(os.environ['ONVIF_HOST'],int(os.getenv('ONVIF_PORT','80')),os.environ['ONVIF_USER'],os.environ['ONVIF_PASSWORD'])
+        media = camera.create_media_service()
+        service = camera.create_ptz_service()
+        token = media.GetProfiles()[0].token
+        if direction == 'stop':
+            service.Stop({'ProfileToken':token,'PanTilt':True})
+        else:
+            x,y=moves[direction]
+            try:
+                service.ContinuousMove({'ProfileToken':token,'Velocity':{'PanTilt':{'x':x,'y':y}},'Timeout':'PT1S'})
+                time.sleep(.5)
+            finally:
+                service.Stop({'ProfileToken':token,'PanTilt':True})
+        return jsonify(ok=True)
+    except Exception:
+        return jsonify(error='PTZ indisponível. Verifique ONVIF, porta e suporte da câmera.'),502
