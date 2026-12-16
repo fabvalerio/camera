@@ -1,5 +1,6 @@
 mqtt:
-  enabled: false
+  enabled: true
+  host: mqtt
 detectors:
   cpu:
     type: cpu
