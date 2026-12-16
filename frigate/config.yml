@@ -1,0 +1,30 @@
+mqtt:
+  enabled: false
+detectors:
+  cpu:
+    type: cpu
+cameras:
+  camera:
+    ffmpeg:
+      inputs:
+        - path: rtsp://mediamtx:8554/camera
+          roles:
+            - detect
+    detect:
+      enabled: true
+      width: 640
+      height: 360
+      fps: 3
+    objects:
+      track:
+        - person
+        - car
+        - motorcycle
+        - dog
+        - cat
+    snapshots:
+      enabled: true
+      retain:
+        default: 10
+    record:
+      enabled: false
