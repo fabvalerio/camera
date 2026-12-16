@@ -11,6 +11,26 @@ services:
       - frigate-media:/media/frigate
     tmpfs:
       - /tmp/cache:size=512m
+  notifier:
+    build: .
+    restart: "on-failure"
+    command: ["python","notifier.py"]
+    depends_on:
+      - frigate
+    environment:
+      AI_LABELS: ${AI_LABELS:-person,car,motorcycle,dog,cat}
+      AI_CONFIDENCE: ${AI_CONFIDENCE:-0.75}
+      AI_REQUIRED_ZONES: ${AI_REQUIRED_ZONES:-}
+      TELEGRAM_ENABLED: ${TELEGRAM_ENABLED:-false}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+      TELEGRAM_LABELS: ${TELEGRAM_LABELS:-person,car,motorcycle}
+      TELEGRAM_ZONES: ${TELEGRAM_ZONES:-}
+      TELEGRAM_COOLDOWN_SECONDS: ${TELEGRAM_COOLDOWN_SECONDS:-60}
+      TELEGRAM_SEND_PHOTO: ${TELEGRAM_SEND_PHOTO:-false}
+    volumes:
+      - alert-state:/state
 volumes:
+  alert-state:
   frigate-data:
   frigate-media:
