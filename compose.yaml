@@ -12,10 +12,13 @@ services:
     depends_on:
       - mediamtx
     ports:
-      - "8080:8080"
+      - "${PANEL_BIND:-127.0.0.1}:8080:8080"
     environment:
       PANEL_USER: ${PANEL_USER:?Configure usuario}
       PANEL_PASSWORD: ${PANEL_PASSWORD:?Configure senha}
+      AI_ENABLED: ${AI_ENABLED:-false}
+      AI_LABELS: ${AI_LABELS:-person,car,motorcycle,dog,cat}
+      AI_CONFIDENCE: ${AI_CONFIDENCE:-0.75}
       RECORD_ENABLED: ${RECORD_ENABLED:-false}
       RECORD_MODE: ${RECORD_MODE:-continuous}
       RECORD_STORAGE: ${RECORD_STORAGE:-local}
@@ -39,6 +42,9 @@ services:
     depends_on:
       - mediamtx
     environment:
+      AI_ENABLED: ${AI_ENABLED:-false}
+      AI_LABELS: ${AI_LABELS:-person,car,motorcycle,dog,cat}
+      AI_CONFIDENCE: ${AI_CONFIDENCE:-0.75}
       RECORD_ENABLED: ${RECORD_ENABLED:-false}
       RECORD_MODE: ${RECORD_MODE:-continuous}
       RECORD_STORAGE: ${RECORD_STORAGE:-local}
