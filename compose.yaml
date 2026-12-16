@@ -3,18 +3,27 @@ services:
     image: bluenviron/mediamtx:1
     restart: unless-stopped
     environment:
-      MTX_PATHS_CAMERA_SOURCE: ${CAMERA_RTSP_URL:?Configure o arquivo .env}
-      MTX_PATHS_CAMERA_SOURCEONDEMAND: "yes"
+      MTX_PATHS_CAMERA_SOURCE: ${CAMERA_RTSP_URL:?Configure .env}
+      MTX_PATHS_CAMERA_SOURCEONDEMAND: "no"
       MTX_PATHS_CAMERA_RTSPTRANSPORT: tcp
-      MTX_WEBRTCADDITIONALHOSTS: ${LAN_HOST:?Informe o IP do servidor}
-    ports:
-      - "8889:8889"
-      - "8189:8189/udp"
-      - "8888:8888"
-  web:
-    image: nginx:alpine
-    restart: unless-stopped
-    ports:
-      - "8080:80"
+      MTX_PATHS_CAMERA_RECORD: ${RECORD_ENABLED:-false}
+      MTX_PATHS_CAMERA_RECORDPATH: /recordings/%path/%Y-%m-%d_%H-%M-%S-%f
+      MTX_PATHS_CAMERA_RECORDDELETEAFTER: ${RECORD_RETENTION:-168h}
+      MTX_PATHS_CAMERA_RECORDSEGMENTDURATION: 1h
     volumes:
-      - ./index.html:/usr/share/nginx/html/index.html:ro
+      - ./recordings:/recordings
+  web:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      - mediamtx
+    ports:
+      - "8080:8080"
+    environment:
+      PANEL_USER: ${PANEL_USER:?Configure usuario}
+      PANEL_PASSWORD: ${PANEL_PASSWORD:?Configure senha}
+      RECORD_ENABLED: ${RECORD_ENABLED:-false}
+      ONVIF_HOST: ${ONVIF_HOST:-192.168.1.28}
+      ONVIF_PORT: ${ONVIF_PORT:-80}
+      ONVIF_USER: ${ONVIF_USER:-admin}
+      ONVIF_PASSWORD: ${ONVIF_PASSWORD:?Configure senha ONVIF}
